@@ -8,8 +8,8 @@
 ////////////////////////////////////////////////////////////////////////////////////////
 
 using System;
-using System.IO;
 using System.Linq;
+using System.Xml;
 using System.Xml.Linq;
 
 namespace RelaxVersioner;
@@ -29,6 +29,15 @@ internal static class ResultWriter
             type.GetFields().
                 Select(field => new XElement(field.Name, ToString(field.GetValue(result)))));
 
-        Processor.WriteSafeTransacted(path, document.Save);
+        Processor.WriteSafeTransacted(path, stream =>
+        {
+            // Encode CR as a character reference so XML readers preserve Git's line endings.
+            using var writer = XmlWriter.Create(stream, new XmlWriterSettings
+            {
+                Indent = true,
+                NewLineHandling = NewLineHandling.Entitize,
+            });
+            document.Save(writer);
+        });
     }
 }

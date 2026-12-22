@@ -9,9 +9,12 @@
 
 using System;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Xml.Linq;
 
 using NUnit.Framework;
 
@@ -59,6 +62,107 @@ public sealed class PackTargetsTests
                 "dotnet", temp.FullName,
                 "msbuild Probe.proj -t:RelaxVersionerPackPrepare -getProperty:RelaxVersionerToolingDir -nr:false");
             Assert.That(directory.Trim(), Is.EqualTo(Path.Combine(temp.FullName, "tools", expected)));
+        }
+        finally
+        {
+            temp.Delete(true);
+        }
+    }
+
+    /// <summary>Checks release notes at build time and in packages with and without a custom nuspec.</summary>
+    /// <param name="target">The build or pack command to run.</param>
+    /// <param name="normalize">Whether to normalize line endings, or null to use the default.</param>
+    /// <param name="notes">The release notes supplied by the project, if any.</param>
+    /// <returns>The asynchronous test.</returns>
+    [TestCase("Build", null, null)]
+    [TestCase("Build", false, null)]
+    [TestCase("Build", true, "Project notes")]
+    [TestCase("Pack", true, null)]
+    [TestCase("PackNuspec", null, null)]
+    [TestCase("PackNuspec", false, null)]
+    [TestCase("PackNuspec", true, "Project & <notes>")]
+    public async Task ReleaseNotes_UseCommitMessageUnlessSpecified(string target, bool? normalize, string? notes)
+    {
+        const string message = "First\nsecond\n\nA & B < C; D = E\r\nLast\rline\n";
+        const string normalized = "First\r\nsecond\r\n\r\nA & B < C; D = E\r\nLast\r\nline\r\n";
+
+        var root = GetRepositoryRoot();
+        var tasksPath = await EnsureTasksAssemblyPathAsync(root);
+        var toolingPath = await EnsureToolingAssemblyPathAsync(root);
+        var temp = Directory.CreateTempSubdirectory("RelaxVersionerNotes_");
+        try
+        {
+            await InitializeProjectRepositoryAsync(temp.FullName);
+
+            var flag = normalize.HasValue ? new XElement("RelaxVersionerNormalizeCommitMessageLineEndings", normalize) : null;
+            var releaseNotes = notes != null ? new XElement("PackageReleaseNotes", notes) : null;
+            await File.WriteAllTextAsync(Path.Combine(temp.FullName, "Probe.csproj"),
+                $$"""
+                <Project Sdk="Microsoft.NET.Sdk">
+                  <Import Project="{{EscapePath(Path.Combine(root, "RelaxVersioner", "build", "RelaxVersioner.props"))}}" />
+                  <PropertyGroup>
+                    <TargetFramework>net8.0</TargetFramework>
+                    <_RVB_MSBuildTaskPath>{{EscapePath(tasksPath)}}</_RVB_MSBuildTaskPath>
+                    <RelaxVersionerToolingDir>{{EscapePath(Path.GetDirectoryName(toolingPath)!)}}</RelaxVersionerToolingDir>
+                    <RelaxVersionerToolingPath>{{EscapePath(toolingPath)}}</RelaxVersionerToolingPath>
+                    <RelaxVersionerCheckWorkingDirectoryStatus>false</RelaxVersionerCheckWorkingDirectoryStatus>
+                    <PackageOutputPath>packages</PackageOutputPath>
+                    <NoPackageAnalysis>true</NoPackageAnalysis>
+                    {{flag}}
+                    {{releaseNotes}}
+                  </PropertyGroup>
+                  <Import Project="{{EscapePath(Path.Combine(root, "RelaxVersioner", "build", "RelaxVersioner.targets"))}}" />
+                </Project>
+                """);
+            await File.WriteAllTextAsync(Path.Combine(temp.FullName, "Probe.nuspec"),
+                """
+                <package>
+                  <metadata>
+                    <id>Probe</id>
+                    <version>$PackageVersion$</version>
+                    <authors>Test</authors>
+                    <description>Release notes test</description>
+                    <releaseNotes>$PackageReleaseNotes$</releaseNotes>
+                  </metadata>
+                  <files><file src="Program.cs" target="tools" /></files>
+                </package>
+                """);
+
+            if (target == "Pack")
+            {
+                // Leave the previous result in obj, then amend only the message before packing.
+                await TestUtilities.RunCommandAsync("dotnet", temp.FullName,
+                    "msbuild Probe.csproj -t:RelaxVersionerBeforeCompile -nr:false");
+            }
+            await File.WriteAllTextAsync(Path.Combine(temp.FullName, ".git", "message"), message);
+            await TestUtilities.RunGitCommandAsync(temp.FullName, "commit --amend --cleanup=verbatim -F .git/message");
+
+            var options = target switch
+            {
+                "Build" => "-t:RelaxVersionerBeforeCompile",
+                "Pack" => "-t:Pack -restore",
+                "PackNuspec" => "-t:Pack -restore -p:NoBuild=true -p:NuspecFile=Probe.nuspec",
+                _ => throw new ArgumentException(nameof(target)),
+            };
+            var output = await TestUtilities.RunCommandWithOutputAsync(
+                "dotnet", temp.FullName,
+                $"msbuild Probe.csproj {options} -getProperty:PackageReleaseNotes,RelaxVersionerResultPath -nr:false");
+            using var report = JsonDocument.Parse(output);
+            var properties = report.RootElement.GetProperty("Properties");
+            var result = XElement.Load(properties.GetProperty("RelaxVersionerResultPath").GetString()!);
+            Assert.That(result.Element("Message")?.Value, Is.EqualTo(message));
+            Assert.That(properties.GetProperty("PackageReleaseNotes").GetString(),
+                Is.EqualTo(notes ?? (normalize == false ? message : normalized)));
+
+            if (target != "Build")
+            {
+                var package = Directory.GetFiles(Path.Combine(temp.FullName, "packages"), "*.nupkg").Single();
+                using var archive = ZipFile.OpenRead(package);
+                using var stream = archive.GetEntry("Probe.nuspec")!.Open();
+                var nuspec = XElement.Load(stream);
+                var packagedNotes = nuspec.Descendants(nuspec.Name.Namespace + "releaseNotes").Single().Value;
+                Assert.That(packagedNotes, Is.EqualTo(notes ?? "First\nsecond\n\nA & B < C; D = E\nLast\nline"));
+            }
         }
         finally
         {
