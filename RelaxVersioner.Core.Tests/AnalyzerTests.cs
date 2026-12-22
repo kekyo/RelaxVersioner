@@ -28,6 +28,8 @@ public sealed class AnalyzerTests
     [TestCase("TagInBoth", "0.10.5")]
     [TestCase("MultiRoot1", "0.10.6")]
     [TestCase("MultiRoot2", "0.10.22")]
+    // Created with git init --ref-format=reftable. HEAD is one commit past the annotated tag v1.2.3.
+    [TestCase("Reftable", "1.2.4")]
     public async Task LookupVersionLabel(string repositoryName, string expectedString)
     {
         using var repository = await Repository.Factory.OpenPrimitiveAsync(
@@ -35,6 +37,6 @@ public sealed class AnalyzerTests
 
         var actual = await Analyzer.LookupVersionLabelAsync(repository, false, default);
 
-        Assert.That(expectedString, Is.EqualTo(actual.ToString()));
+        Assert.That(actual.ToString(), Is.EqualTo(expectedString));
     }
 }
