@@ -186,7 +186,7 @@ $ rv -f "{commitId}:{commitDate:yyyyMMdd}/{branches}" .
 * プレースホルダーに指定するシンボル `versionLabel`, `commitId` などは、後述の章を参照してください。
   * 注意: `tfm`, `tfid`, `tfv`, `tfp`, `namespace` 及び `buildIdentifier` は、それぞれコマンドラインオプションに指定されないと認識できません。
 
-`-o`オプションを使用して、直接ファイルに出力できます。この場合は、終端に改行が含まれません:
+`-o` を指定すると、結果を直接ファイルに書き込みます。末尾に改行は追加しません。
 
 ```bash
 # ファイルに出力
@@ -194,6 +194,9 @@ $ rv -o version.txt .
 $ cat version.txt
 1.2.3.4
 ```
+
+`rv -f "{message}" -o message.txt .` で、現在のコミットメッセージを改行も含めてそのまま保存できます。
+`{message}` は `{commit.Message}` と同じです。件名だけを取り出すには `{subject}`、本文だけを取り出すには `{body}` を使います。
 
 `-r`または`-i`オプションを使用すると、任意のテキストを直接置き換える「リプレースモード」となります。
 このモードを使用すれば、もっと直接的にファイルを一括置換できます:
@@ -471,6 +474,22 @@ RelaxVersioner (や、その他の自動バージョニングツール) は、
 `fetch-depth: 0` を追加して下さい。
 [このリポジトリで実際に使用している例を参照できます。](https://github.com/kekyo/RelaxVersioner/blob/master/.github/workflows/build.yml#L11)
 
+### NuGetパッケージのリリースノートを設定する
+
+MSBuild の `PackageReleaseNotes` が空の場合、RelaxVersioner は現在のコミットメッセージの全文をこのプロパティに設定します。
+プロジェクトで `PackageReleaseNotes` に値を指定すると、RelaxVersioner は改行を含めてその値を保持します。
+
+コミットメッセージの改行は既定で CRLF に統一します。
+Git に記録された改行を保つには、プロジェクトファイルに次の設定を追加します。
+
+```xml
+<PropertyGroup>
+  <RelaxVersionerNormalizeCommitMessageLineEndings>false</RelaxVersionerNormalizeCommitMessageLineEndings>
+</PropertyGroup>
+```
+
+この設定にかかわらず、`{message}` と結果 XML の `Message` には元の改行が残ります。
+
 ### NuGetパッケージ生成にnuspecファイルを使用する
 
 nuspecファイルを使ってパッケージを生成する場合は、デフォルトのプレースホルダ以外にも使用可能なシンボルがあります。この機能により、nuspecファイルを使用してNuGetパッケージを生成する場合でも、生成を自動化出来ます。以下の例を参考にして下さい:
@@ -550,8 +569,8 @@ nuspecファイルを使ってパッケージを生成する場合は、デフ�
     <Rule name="AssemblyMetadata" key="Tags">{tags}</Rule>
     <Rule name="AssemblyMetadata" key="Author">{author}</Rule>
     <Rule name="AssemblyMetadata" key="Committer">{committer}</Rule>
-    <Rule name="AssemblyMetadata" key="Subject">{commit.Subject}</Rule>
-    <Rule name="AssemblyMetadata" key="Body">{commit.Body}</Rule>
+    <Rule name="AssemblyMetadata" key="Subject">{subject}</Rule>
+    <Rule name="AssemblyMetadata" key="Body">{body}</Rule>
     <Rule name="AssemblyMetadata" key="Build">{buildIdentifier}</Rule>
     <Rule name="AssemblyMetadata" key="Generated">{generated:F}</Rule>
     <Rule name="AssemblyMetadata" key="TargetFramework">{tfm}</Rule>
@@ -591,6 +610,11 @@ nuspecファイルを使ってパッケージを生成する場合は、デフ�
 
 ## 履歴
 
+* 3.25.0
+  * [GitReader 1.19.0](https://github.com/kekyo/GitReader/blob/1.19.0/README_ja.md#読み取れるリポジトリの形式) に更新。ブランチやタグを `reftable` 形式で保存する SHA-1 リポジトリでもバージョン番号を取得できるようになりました。
+  * .NET 11 に対応し、`RelaxVersioner` と `rv-cli` に .NET 10 用と .NET 11 用のツールを同梱しました。MSBuild は使用中の SDK に対応するツールがない場合に .NET 10 用を選びます。
+  * `Result.Message` と `{message}` でコミットメッセージの全文を取得できるようになりました。
+  * `PackageReleaseNotes` にコミットメッセージが反映されない問題を修正しました。`RelaxVersionerNormalizeCommitMessageLineEndings` で改行を CRLF に統一するかどうかを選べます。
 * 3.24.0:
   * GitReader を 1.18.0 に更新。
 * 3.23.0:

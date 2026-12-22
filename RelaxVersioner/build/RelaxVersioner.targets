@@ -18,6 +18,7 @@
     <RelaxVersionerBuildIdentifier Condition="'$(RelaxVersionerBuildIdentifier)' == ''">$(BuildIdentifier)</RelaxVersionerBuildIdentifier>
     <RelaxVersionerGenerateStatic Condition="'$(RelaxVersionerGenerateStatic)' == ''">True</RelaxVersionerGenerateStatic>
     <RelaxVersionerCheckWorkingDirectoryStatus Condition="'$(RelaxVersionerCheckWorkingDirectoryStatus)' == ''">True</RelaxVersionerCheckWorkingDirectoryStatus>
+    <RelaxVersionerNormalizeCommitMessageLineEndings Condition="'$(RelaxVersionerNormalizeCommitMessageLineEndings)' == ''">True</RelaxVersionerNormalizeCommitMessageLineEndings>
     <RelaxVersionerLaunchDebugger Condition="'$(RelaxVersionerLaunchDebugger)' == ''">False</RelaxVersionerLaunchDebugger>
     <RelaxVersionerPropertyCollectionMode Condition="'$(RelaxVersionerPropertyCollectionMode)' == ''">Legacy</RelaxVersionerPropertyCollectionMode>
   </PropertyGroup>
@@ -224,6 +225,13 @@
       <Output TaskParameter="Result" PropertyName="_RVB_DetectedMessage" />
     </XmlPeek>
 
+    <PropertyGroup Condition="'$(PackageReleaseNotes)' == ''">
+      <!-- Fold CRLF and lone CR to LF before expanding each LF to CRLF. -->
+      <PackageReleaseNotes>$(_RVB_DetectedMessage)</PackageReleaseNotes>
+      <PackageReleaseNotes Condition="$(RelaxVersionerNormalizeCommitMessageLineEndings)">$(_RVB_DetectedMessage.Replace('%0D%0A', '%0A').Replace('%0D', '%0A').Replace('%0A', '%0D%0A'))</PackageReleaseNotes>
+      <_RVB_BuildReleaseNotes>$(PackageReleaseNotes)</_RVB_BuildReleaseNotes>
+    </PropertyGroup>
+
     <!-- ============================================================================= -->
     <!-- Add output rule -->
 
@@ -243,7 +251,6 @@
       <SourceRevisionId>$(_RVB_DetectedCommitId)</SourceRevisionId>   <!-- Sourcelink symbol, same as RepositoryCommit -->
       <RepositoryCommit>$(_RVB_DetectedCommitId)</RepositoryCommit>
       <RepositoryBranch>$(_RVB_DetectedBranch)</RepositoryBranch>
-      <PackageReleaseNotes>$(_RVB_DetectedMessage)</PackageReleaseNotes>
     </PropertyGroup>
   
     <!-- ============================================================================= -->
@@ -431,6 +438,12 @@
       <Output TaskParameter="Result" PropertyName="_RVB_DetectedMessage" />
     </XmlPeek>
 
+    <!-- Refresh automatically generated notes if the build reused an earlier commit's result. -->
+    <PropertyGroup Condition="'$(PackageReleaseNotes)' == '' OR '$(PackageReleaseNotes)' == '$(_RVB_BuildReleaseNotes)'">
+      <PackageReleaseNotes>$(_RVB_DetectedMessage)</PackageReleaseNotes>
+      <PackageReleaseNotes Condition="$(RelaxVersionerNormalizeCommitMessageLineEndings)">$(_RVB_DetectedMessage.Replace('%0D%0A', '%0A').Replace('%0D', '%0A').Replace('%0A', '%0D%0A'))</PackageReleaseNotes>
+    </PropertyGroup>
+
     <!-- ============================================================================= -->
     <!-- Add output rule -->
 
@@ -450,12 +463,13 @@
       <SourceRevisionId>$(_RVB_DetectedCommitId)</SourceRevisionId>   <!-- Sourcelink symbol, same as RepositoryCommit -->
       <RepositoryCommit>$(_RVB_DetectedCommitId)</RepositoryCommit>
       <RepositoryBranch>$(_RVB_DetectedBranch)</RepositoryBranch>
-      <PackageReleaseNotes>$(_RVB_DetectedMessage)</PackageReleaseNotes>
     </PropertyGroup>
         
     <!-- Better referring ability in the nuspec declaration. -->
     <PropertyGroup>
-      <NuspecProperties>$(NuspecProperties);Configuration=$(Configuration);PackageVersion=$(PackageVersion);RepositoryBranch=$(RepositoryBranch);RepositoryCommit=$(RepositoryCommit);PackageReleaseNotes=$(PackageReleaseNotes)</NuspecProperties>
+      <!-- NuGet substitutes tokens in the XML text before parsing the nuspec. -->
+      <_RVB_NuspecReleaseNotes>$(PackageReleaseNotes.Replace('&amp;', '&amp;amp;').Replace('&lt;', '&amp;lt;').Replace('&gt;', '&amp;gt;'))</_RVB_NuspecReleaseNotes>
+      <NuspecProperties>$(NuspecProperties);Configuration=$(Configuration);PackageVersion=$(PackageVersion);RepositoryBranch=$(RepositoryBranch);RepositoryCommit=$(RepositoryCommit);PackageReleaseNotes=$(_RVB_NuspecReleaseNotes)</NuspecProperties>
     </PropertyGroup>
 
     <!-- ============================================================================= -->

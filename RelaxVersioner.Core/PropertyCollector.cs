@@ -48,6 +48,7 @@ internal static class PropertyCollector
         "tfid",
         "tfv",
         "tfp",
+        "message",
         "subject",
         "body",
     };

@@ -221,8 +221,9 @@ public sealed class AnalyzerPerformanceTests
             cts.Cancel();
             
             // Should respect cancellation token
-            Assert.ThrowsAsync<TaskCanceledException>(async () =>
-                await Analyzer.LookupVersionLabelAsync(repository, false, cts.Token));
+            var exception = Assert.CatchAsync<OperationCanceledException>(() =>
+                Analyzer.LookupVersionLabelAsync(repository, false, cts.Token));
+            Assert.That(exception!.CancellationToken, Is.EqualTo(cts.Token));
         }
         finally
         {

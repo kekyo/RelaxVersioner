@@ -483,6 +483,41 @@ public sealed class ProcessorTests
         _ => ".txt"
     };
 
+    /// <summary>Preserves the full commit message, including line breaks in the subject.</summary>
+    /// <param name="message">The exact text stored in Git.</param>
+    /// <returns>The asynchronous test.</returns>
+    [TestCase("First line\nsecond line\n\nBody\r\nlast line\n")]
+    [TestCase("No trailing newline")]
+    [TestCase("")]
+    public async Task RunAsync_PreservesCommitMessage(string message)
+    {
+        var temp = Directory.CreateTempSubdirectory("RelaxVersionerMessage_");
+        try
+        {
+            await TestUtilities.InitializeGitRepositoryWithMainBranch(temp.FullName);
+            await File.WriteAllTextAsync(Path.Combine(temp.FullName, ".git", "message"), message);
+            await TestUtilities.RunGitCommandAsync(temp.FullName,
+                "-c user.name=Test -c user.email=test@example.com commit --allow-empty --allow-empty-message --cleanup=verbatim -F .git/message");
+
+            var logger = Logger.Create("ProcessorTest", LogImportance.Normal, TextWriter.Null, TextWriter.Null, TextWriter.Null);
+            var context = new ProcessorContext
+            {
+                ProjectDirectory = temp.FullName,
+                Language = "Text",
+                OutputPath = Path.Combine(temp.FullName, "message.txt"),
+                TextFormat = "{message}",
+            };
+            var result = await new Processor(logger).RunAsync(context, CancellationToken.None);
+
+            Assert.That(result.Message, Is.EqualTo(message));
+            Assert.That(await File.ReadAllTextAsync(context.OutputPath), Is.EqualTo(message));
+        }
+        finally
+        {
+            temp.Delete(true);
+        }
+    }
+
     /// <summary>
     /// Test commit history variations
     /// </summary>

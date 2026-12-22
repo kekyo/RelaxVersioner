@@ -39,6 +39,7 @@ public sealed class PropertyCollectorTests
                     <Rule name="AssemblyMetadata" key="Path">{PATH}</Rule>
                     <Rule name="AssemblyMetadata" key="Version">{versionLabel}</Rule>
                     <Rule name="AssemblyMetadata" key="Subject">{commit.Subject}</Rule>
+                    <Rule name="AssemblyMetadata" key="Message">{message}</Rule>
                     <Rule name="AssemblyMetadata" key="Configuration2">{Configuration}</Rule>
                   </WriterRules>
                 </RelaxVersioner>
