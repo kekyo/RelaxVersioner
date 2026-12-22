@@ -93,6 +93,8 @@ public sealed class Processor
 
         var shortVersion = versionLabel.ToString(3);
 
+        // Keep the original message because extracting the subject folds line breaks.
+        var message = commit?.Message;
         // Extract subject and body before writing to ensure they're available in keyValues
         var (subject, body) = commit?.CrackMessage() ?? new(null!, null!);
 
@@ -118,6 +120,7 @@ public sealed class Processor
             ("tfid", context.TargetFrameworkIdentity),
             ("tfv", context.TargetFrameworkVersion),
             ("tfp", context.TargetFrameworkProfile),
+            ("message", message),
             ("subject", subject),
             ("body", body),
         })
@@ -140,6 +143,7 @@ public sealed class Processor
             commitDate,
             author,
             committer,
+            message,
             subject,
             body);
     }
