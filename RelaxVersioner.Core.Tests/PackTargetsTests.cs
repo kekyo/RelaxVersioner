@@ -25,6 +25,48 @@ public sealed class PackTargetsTests
     private static string? tasksAssemblyPath;
     private static string? toolingAssemblyPath;
 
+#if NET8_0
+    /// <summary>Uses the SDK's tools when available and the .NET 10 tools otherwise.</summary>
+    /// <param name="sdk">The framework requested by the SDK.</param>
+    /// <param name="expected">The framework of the selected tools.</param>
+    /// <returns>The asynchronous test.</returns>
+    [TestCase("net11.0", "net11.0")]
+    [TestCase("net99.0", "net10.0")]
+    public async Task RelaxVersionerPackPrepare_SelectsInstalledTools(string sdk, string expected)
+    {
+        var root = GetRepositoryRoot();
+        var tasksPath = await EnsureTasksAssemblyPathAsync(root);
+        var temp = Directory.CreateTempSubdirectory("RelaxVersionerTools_");
+        try
+        {
+            temp.CreateSubdirectory("tools/net10.0");
+            temp.CreateSubdirectory("tools/net11.0");
+            await File.WriteAllTextAsync(
+                Path.Combine(temp.FullName, "Probe.proj"),
+                $$"""
+                <Project>
+                  <Import Project="{{EscapePath(Path.Combine(root, "RelaxVersioner", "build", "RelaxVersioner.props"))}}" />
+                  <PropertyGroup>
+                    <_RVB_ScriptBaseDir>$(MSBuildProjectDirectory)/build</_RVB_ScriptBaseDir>
+                    <_RVB_MSBuildTaskPath>{{EscapePath(tasksPath)}}</_RVB_MSBuildTaskPath>
+                    <MicrosoftNETBuildTasksTFM>{{sdk}}</MicrosoftNETBuildTasksTFM>
+                  </PropertyGroup>
+                  <Import Project="{{EscapePath(Path.Combine(root, "RelaxVersioner", "build", "RelaxVersioner.targets"))}}" />
+                </Project>
+                """);
+
+            var directory = await TestUtilities.RunCommandWithOutputAsync(
+                "dotnet", temp.FullName,
+                "msbuild Probe.proj -t:RelaxVersionerPackPrepare -getProperty:RelaxVersionerToolingDir -nr:false");
+            Assert.That(directory.Trim(), Is.EqualTo(Path.Combine(temp.FullName, "tools", expected)));
+        }
+        finally
+        {
+            temp.Delete(true);
+        }
+    }
+#endif
+
     [Test]
     public async Task RelaxVersionerBeforeCompile_SelectiveMode_UsesGlobalPropertiesWithoutLegacyDump()
     {
