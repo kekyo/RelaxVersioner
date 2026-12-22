@@ -183,8 +183,7 @@ $ rv -f "{commitId}:{commitDate:yyyyMMdd}/{branches}" .
 * Please refer to below section such as `versionLabel`, `commitId` and etc. that are specified as placeholders.
   * Note: `tfm`, `tfid`, `tfv`, `tfp`, `namespace` and `buildIdentifier` cannot be recognized unless they are specified as command line options.
 
-You can use the `-o` option to output directly to a file.
-In this case, no newlines are included at the end of the line:
+Use `-o` to write the result directly to a file without adding a trailing newline.
 
 ```bash
 # Output to the file
@@ -192,6 +191,9 @@ $ rv -o version.txt .
 $ cat version.txt
 1.2.3.4
 ```
+
+Run `rv -f "{message}" -o message.txt .` to save the full commit message with its original line endings.
+`{message}` is an alias for `{commit.Message}`. Use `{subject}` for just the subject or `{body}` for just the body.
 
 If you use the `-r` or `-i` options, you will be in “replace mode”, which allows you to directly replace arbitrary text.
 Using this mode, you can perform bulk text replacements in a more direct way:
@@ -454,6 +456,22 @@ RelaxVersioner (and other automated versioning tool) requires all commits for ca
 Apply `fetch-depth: 0` predication into your build.yml script.
 [You can understand with this real script.](https://github.com/kekyo/RelaxVersioner/blob/master/.github/workflows/build.yml#L11)
 
+### Set release notes for a NuGet package
+
+If the MSBuild property `PackageReleaseNotes` is empty, RelaxVersioner sets it to the full message of the current commit.
+If you set `PackageReleaseNotes` in your project, RelaxVersioner preserves your value, including its line endings.
+
+By default, RelaxVersioner normalizes the line endings in the commit message to CRLF.
+To keep the line endings recorded in Git, add this setting to your project file.
+
+```xml
+<PropertyGroup>
+  <RelaxVersionerNormalizeCommitMessageLineEndings>false</RelaxVersionerNormalizeCommitMessageLineEndings>
+</PropertyGroup>
+```
+
+The `{message}` placeholder and the `Message` element in the result XML always retain the original line endings.
+
 ### Use nuspec file to generate NuGet package
 
 When you are using a nuspec file to generate a NuGet package, there are additional symbols available besides the default placeholders, we can do automated building NuGet package with nuspec file. Please refer to the example below:
@@ -532,8 +550,8 @@ When you are using a nuspec file to generate a NuGet package, there are addition
     <Rule name="AssemblyMetadata" key="Tags">{tags}</Rule>
     <Rule name="AssemblyMetadata" key="Author">{author}</Rule>
     <Rule name="AssemblyMetadata" key="Committer">{committer}</Rule>
-    <Rule name="AssemblyMetadata" key="Subject">{commit.Subject}</Rule>
-    <Rule name="AssemblyMetadata" key="Body">{commit.Body}</Rule>
+    <Rule name="AssemblyMetadata" key="Subject">{subject}</Rule>
+    <Rule name="AssemblyMetadata" key="Body">{body}</Rule>
     <Rule name="AssemblyMetadata" key="Build">{buildIdentifier}</Rule>
     <Rule name="AssemblyMetadata" key="Generated">{generated:F}</Rule>
     <Rule name="AssemblyMetadata" key="TargetFramework">{tfm}</Rule>
@@ -573,6 +591,11 @@ When you are using a nuspec file to generate a NuGet package, there are addition
 
 ## History
 
+* 3.25.0
+  * Updated to [GitReader 1.19.0](https://github.com/kekyo/GitReader/blob/1.19.0/README.md#supported-repository-formats). RelaxVersioner can now calculate versions in SHA-1 repositories that store branches and tags in `reftable` format.
+  * Added .NET 11 support and bundled the .NET 10 and .NET 11 tools in both `RelaxVersioner` and `rv-cli`. MSBuild falls back to the .NET 10 tools when no tools match the current SDK.
+  * Added `Result.Message` and `{message}` to retrieve the full commit message.
+  * Fixed an issue that left `PackageReleaseNotes` empty. Use `RelaxVersionerNormalizeCommitMessageLineEndings` to control CRLF normalization.
 * 3.24.0:
   * Updated GitReader to 1.18.0.
 * 3.23.0:
