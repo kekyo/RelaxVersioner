@@ -591,6 +591,8 @@ When you are using a nuspec file to generate a NuGet package, there are addition
 
 ## History
 
+* 3.26.0:
+  * Updated GitReader to 1.20.0.
 * 3.25.0
   * Updated to [GitReader 1.19.0](https://github.com/kekyo/GitReader/blob/1.19.0/README.md#supported-repository-formats). RelaxVersioner can now calculate versions in SHA-1 repositories that store branches and tags in `reftable` format.
   * Added .NET 11 support and bundled the .NET 10 and .NET 11 tools in both `RelaxVersioner` and `rv-cli`. MSBuild falls back to the .NET 10 tools when no tools match the current SDK.
