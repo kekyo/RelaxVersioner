@@ -610,6 +610,8 @@ nuspecファイルを使ってパッケージを生成する場合は、デフ�
 
 ## 履歴
 
+* 3.26.0:
+  * GitReader を 1.20.0 に更新。
 * 3.25.0
   * [GitReader 1.19.0](https://github.com/kekyo/GitReader/blob/1.19.0/README_ja.md#読み取れるリポジトリの形式) に更新。ブランチやタグを `reftable` 形式で保存する SHA-1 リポジトリでもバージョン番号を取得できるようになりました。
   * .NET 11 に対応し、`RelaxVersioner` と `rv-cli` に .NET 10 用と .NET 11 用のツールを同梱しました。MSBuild は使用中の SDK に対応するツールがない場合に .NET 10 用を選びます。

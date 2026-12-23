@@ -19,6 +19,32 @@ namespace RelaxVersioner;
 [Parallelizable(ParallelScope.All)]
 public sealed class AnalyzerTagProcessingTests
 {
+    /// <summary>Resolves a version tag that points to another annotated tag.</summary>
+    /// <returns>The asynchronous test.</returns>
+    [Test]
+    public async Task LookupVersionLabel_NestedAnnotatedTags_UsesOuterVersion()
+    {
+        var temp = Directory.CreateTempSubdirectory("RelaxVersionerNestedTags_");
+        try
+        {
+            await TestUtilities.InitializeGitRepositoryWithMainBranch(temp.FullName);
+            await TestUtilities.RunGitCommandAsync(temp.FullName, "config user.email test@example.com");
+            await TestUtilities.RunGitCommandAsync(temp.FullName, "config user.name Test");
+            await TestUtilities.RunGitCommandAsync(temp.FullName, "commit --allow-empty -m Initial");
+            await TestUtilities.RunGitCommandAsync(temp.FullName, "tag -a milestone -m Milestone");
+            await TestUtilities.RunGitCommandAsync(temp.FullName, "tag -a v1.2.3 -m Release milestone");
+
+            using var repository = await Repository.Factory.OpenPrimitiveAsync(temp.FullName);
+            var version = await Analyzer.LookupVersionLabelAsync(repository, false, default);
+
+            Assert.That(version.ToString(), Is.EqualTo("1.2.3"));
+        }
+        finally
+        {
+            temp.Delete(true);
+        }
+    }
+
     [Test]
     public async Task LookupVersionLabel_TagWithDifferentSeparators_ParsesCorrectly()
     {
